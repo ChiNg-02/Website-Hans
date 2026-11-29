@@ -1,0 +1,76 @@
+{
+  "slug": "bep-thien-nguyen-long-thanh-trao-250-suat-banh-canh-tai-benh-1er9crn",
+  "title": "Bếp thiện nguyện Long Thành trao 250 suất bánh canh tại bệnh viện",
+  "excerpt": "Chương trình \"Bếp thiện nguyện Long Thành\" vừa thực hiện kỳ hoạt động thứ 43 nhằm hỗ trợ các bệnh nhân đang điều trị tại địa phương. Hoạt động ý nghĩa này đã mang đến những suất ăn…",
+  "category": "Tin hoạt động",
+  "publishedAt": "2026-11-29",
+  "cover": {
+    "src": "https://lh3.googleusercontent.com/d/1ZCVP489kO_zMHuXYtpMMvDFwZyCzyPid",
+    "alt": "Bếp thiện nguyện Long Thành trao 250 suất bánh canh tại bệnh viện",
+    "width": 1600,
+    "height": 1200
+  },
+  "blocks": [
+    {
+      "kind": "lead",
+      "paragraphs": [
+        "Chương trình \"Bếp thiện nguyện Long Thành\" vừa thực hiện kỳ hoạt động thứ 43 nhằm hỗ trợ các bệnh nhân đang điều trị tại địa phương. Hoạt động ý nghĩa này đã mang đến những suất ăn nóng hổi, góp phần chia sẻ khó khăn và lan tỏa yêu thương đến cộng đồng.",
+        "Trong kỳ bếp lần này, các tình nguyện viên đã cùng nhau hoàn thành 250 phần bánh canh xương thịt. Toàn bộ số suất ăn đã được gửi tặng trực tiếp đến các cô chú đang điều trị tại Bệnh viện Long Thành."
+      ]
+    },
+    {
+      "kind": "paragraph",
+      "text": "Để chuẩn bị cho chương trình, các thành viên trong nhóm đã tự nguyện thức dậy từ sớm để chuẩn bị nguyên liệu và chế biến. Những suất ăn không chỉ đảm bảo dinh dưỡng mà còn chứa đựng sự quan tâm, công sức của những người thực hiện với mong muốn san sẻ phần nào vất vả với người bệnh."
+    },
+    {
+      "kind": "paragraph",
+      "text": "Hoạt động này được duy trì định kỳ mỗi tháng một lần tại khu vực Long Thành. Mỗi kỳ bếp là dịp để các tình nguyện viên tập hợp, cùng nhau đóng góp thời gian và tâm huyết để tạo nên những bữa ăn ấm áp cho những hoàn cảnh cần giúp đỡ."
+    },
+    {
+      "kind": "paragraph",
+      "text": "Chương trình kết thúc trong không khí tích cực và nhóm dự kiến sẽ tiếp tục duy trì các kỳ bếp tiếp theo trong thời gian tới."
+    },
+    {
+      "kind": "heading",
+      "text": "Hình ảnh hoạt động"
+    },
+    {
+      "kind": "gallery",
+      "layout": "uniform",
+      "images": [
+        {
+          "src": "https://lh3.googleusercontent.com/d/1wg_NQKBXEUnLyN6ByPIxRJyiv7xEugUI",
+          "alt": "Bếp thiện nguyện Long Thành trao 250 suất bánh canh tại bệnh viện - ảnh 2",
+          "width": 1200,
+          "height": 1600
+        },
+        {
+          "src": "https://lh3.googleusercontent.com/d/1bbaxAXrI6sdKkEIhrQ1v18ZLjEyotuEe",
+          "alt": "Bếp thiện nguyện Long Thành trao 250 suất bánh canh tại bệnh viện - ảnh 3",
+          "width": 1200,
+          "height": 1600
+        },
+        {
+          "src": "https://lh3.googleusercontent.com/d/1uh0Se33oFaEFF2wacbyfaaQ5ktklxoVi",
+          "alt": "Bếp thiện nguyện Long Thành trao 250 suất bánh canh tại bệnh viện - ảnh 4",
+          "width": 1200,
+          "height": 1600
+        },
+        {
+          "src": "https://lh3.googleusercontent.com/d/1O8ZjlfkjYp1oSmtOvO_HlkMeiSqgyugG",
+          "alt": "Bếp thiện nguyện Long Thành trao 250 suất bánh canh tại bệnh viện - ảnh 5",
+          "width": 1200,
+          "height": 1600
+        }
+      ]
+    }
+  ],
+  "ctas": [
+    {
+      "label": "Xem bài viết gốc trên Facebook",
+      "href": "https://www.facebook.com/share/p/1E1AanoQtG/",
+      "variant": "primary"
+    }
+  ],
+  "sourceId": "1er9crn"
+}
