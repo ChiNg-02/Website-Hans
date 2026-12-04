@@ -1,0 +1,81 @@
+# n8n Community Edition cho hệ thống tự động hóa tin tức HANS.
+# Độc lập hoàn toàn với website: tên project / container / volume / cổng riêng.
+# Chạy:  START.bat   (hoặc: docker compose up -d)
+# Dừng:  STOP.bat    (hoặc: docker compose down)  — dữ liệu vẫn được giữ trong volume.
+
+name: hans-n8n
+
+x-n8n-env: &n8n-env
+  # Múi giờ Việt Nam cho Schedule Trigger và log
+  GENERIC_TIMEZONE: Asia/Ho_Chi_Minh
+  TZ: Asia/Ho_Chi_Minh
+  N8N_HOST: localhost
+  N8N_PORT: "5678"
+  N8N_PROTOCOL: http
+  WEBHOOK_URL: http://localhost:${HANS_N8N_PORT:-5679}/
+  N8N_EDITOR_BASE_URL: http://localhost:${HANS_N8N_PORT:-5679}/
+  N8N_SECURE_COOKIE: "false"
+  # Bảo mật & riêng tư
+  N8N_BLOCK_ENV_ACCESS_IN_NODE: "true"
+  N8N_DIAGNOSTICS_ENABLED: "false"
+  N8N_PERSONALIZATION_ENABLED: "false"
+  N8N_VERSION_NOTIFICATIONS_ENABLED: "false"
+  N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+  # Tự xóa lịch sử chạy cũ hơn 7 ngày để dữ liệu không phình to
+  EXECUTIONS_DATA_PRUNE: "true"
+  EXECUTIONS_DATA_MAX_AGE: "168"
+  DB_SQLITE_POOL_SIZE: "2"
+
+services:
+  # Chạy 1 lần: import 2 workflow ở lần khởi động đầu tiên, sau đó thoát.
+  # Workflow được import ở trạng thái TẮT, Schedule Trigger không tự chạy.
+  hans-n8n-import:
+    image: docker.n8n.io/n8nio/n8n:${N8N_VERSION:-2.49.9}
+    container_name: hans-n8n-import
+    environment: *n8n-env
+    # .env (do START.bat tạo) chứa N8N_ENCRYPTION_KEY. Không có file thì n8n tự tạo khóa trong volume.
+    env_file:
+      - path: .env
+        required: false
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        if [ -f /home/node/.n8n/.hans-workflows-imported ]; then
+          echo "Workflow da duoc import truoc do - bo qua."
+        else
+          n8n import:workflow --separate --input=/workflows &&
+          touch /home/node/.n8n/.hans-workflows-imported &&
+          echo "Da import workflow HANS."
+        fi
+    volumes:
+      - hans_n8n_data:/home/node/.n8n
+      - ./workflows:/workflows:ro
+    restart: "no"
+
+  hans-n8n:
+    image: docker.n8n.io/n8nio/n8n:${N8N_VERSION:-2.49.9}
+    container_name: hans-n8n
+    environment: *n8n-env
+    env_file:
+      - path: .env
+        required: false
+    ports:
+      # Chỉ mở trên máy này (127.0.0.1), cổng 5679 để không đụng n8n khác (5678) hay Vite (5173)
+      - "127.0.0.1:${HANS_N8N_PORT:-5679}:5678"
+    volumes:
+      - hans_n8n_data:/home/node/.n8n
+    depends_on:
+      hans-n8n-import:
+        condition: service_completed_successfully
+    # Tự khởi động lại nếu lỗi hoặc khi Docker Desktop mở lại
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5678/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+volumes:
+  hans_n8n_data:
+    name: hans_n8n_data

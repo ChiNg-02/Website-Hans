@@ -1,0 +1,11 @@
+# Biến môi trường thật (có thể chứa khóa bí mật)
+.env
+
+# File export gốc từ n8n Cloud: còn ID Google Sheet và ID credentials thật.
+# Chỉ commit bản đã làm sạch trong workflows/ (tạo bằng scripts/build-workflows.mjs).
+Web.json
+*.export.json
+
+# Dữ liệu n8n nếu chạy ngoài Docker
+.n8n/
+data/

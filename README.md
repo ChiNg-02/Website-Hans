@@ -42,3 +42,14 @@ mà hoạt động đó thực sự hỗ trợ. Ví dụ hoạt động chỉ nh
 ```
 
 Trang chi tiết và các thẻ hoạt động sẽ tự động hiển thị đúng CTA tương ứng.
+
+## Hệ thống tự động hóa tin tức (n8n)
+
+Các bài trong mục **Tin tức** có thể được đăng tự động bằng **n8n**: bài Facebook được nhập vào
+Google Sheet, AI (Gemini) viết lại thành bài báo, người phụ trách duyệt, sau đó n8n tạo file
+`src/data/news-posts/<slug>.json` trong repo này và Vercel tự deploy.
+
+Toàn bộ phần n8n nằm trong thư mục riêng [`n8n-automation/`](n8n-automation/), độc lập với mã
+nguồn website và không ảnh hưởng tới việc build/deploy. Hướng dẫn chạy bằng Docker
+(`START.bat` / `STOP.bat`), cấu hình credentials và chế độ **demo an toàn** (dữ liệu giả lập,
+không đăng bài thật): xem [`n8n-automation/README.md`](n8n-automation/README.md).

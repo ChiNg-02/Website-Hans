@@ -1,0 +1,1557 @@
+{
+  "name": "HANS - Tự động tổng hợp & đăng tin tức",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        192,
+        -80
+      ],
+      "id": "614138b5-6a83-489b-be61-c37c032a1635",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Bài viết"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        416,
+        -80
+      ],
+      "id": "8337cd4c-055e-4a69-aa6d-9e98f7b1a526",
+      "name": "Get row(s) in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "056868de-10b8-4ea5-ac86-a09b53852d30",
+              "leftValue": "={{ String($json.Trang_thai || '').trim() }}",
+              "rightValue": "Moi",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.4,
+      "position": [
+        640,
+        -80
+      ],
+      "id": "ba972476-3bf1-4d66-beca-17ca5d5f38b8",
+      "name": "Filter"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all()\n  .filter(item => \n    String(item.json.Trang_thai).trim() === 'Moi'\n  )\n  .sort((a, b) => \n    Number(b.json.row_number) - Number(a.json.row_number)\n  );\n\nif (items.length === 0) return [];\n\nconst j = items[0].json;\n\nconst links = String(j.Link_FB || '')\n  .split('\\n').map(s => s.trim()).filter(Boolean);\n\nconst texts = String(j.Noi_dung_goc || '')\n  .split(/\\n=====\\n?/)\n  .map(s => s.trim()).filter(Boolean);\n\nconst images = String(j.Link_anh || '')\n  .split('\\n').map(s => s.trim()).filter(Boolean);\n\nconst combined = texts\n  .map((t, i) => `--- NGUỒN ${i + 1} (${links[i] || 'không có link'}) ---\\n${t}`)\n  .join('\\n\\n');\n\nreturn [{\n  json: {\n    row_number: j.row_number,\n    combined,\n    images,\n    total_sources: texts.length\n  },\n  pairedItem: {\n    item: $input.all().indexOf(items[0])\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        864,
+        -80
+      ],
+      "id": "9321f6e1-0fe7-42c4-9b19-c0092fa5c06a",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.combined }}",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "Bạn là biên tập viên tin tức. Bạn nhận nội dung từ nhiều bài đăng Facebook về cùng một sự kiện. Hãy tổng hợp thành MỘT bài báo tiếng Việt: - Tiêu đề tối đa 70 ký tự, không giật tít - Sapo 2-3 câu, thân bài 3-5 đoạn, kết bài ngắn - Loại bỏ thông tin trùng lặp giữa các nguồn - Nếu các nguồn mâu thuẫn về số liệu, thời gian, tên riêng: không tự chọn, ghi rõ \"theo nguồn A... trong khi nguồn B...\" và liệt kê vào can_kiem_tra - Chỉ dùng thông tin có trong nguồn. KHÔNG bịa số liệu, tên người, trích dẫn - Bỏ emoji và lời kêu gọi quyên góp/quảng cáo của bài gốc nếu không liên quan tin tức"
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1296,
+        -80
+      ],
+      "id": "ee6953f4-f59b-4bf6-a9f9-d975d32a9e10",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1296,
+        112
+      ],
+      "id": "ee6d6e8a-9a9a-4f4b-81e5-61d95199e954",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "name": "Google Gemini (PaLM) API account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"title\": \"Tiêu đề bài báo\",\n  \"content_html\": \"<p>Nội dung bài báo...</p>\",\n  \"can_kiem_tra\": \"Các điểm cần xác minh giữa các nguồn, hoặc để trống\"\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1440,
+        112
+      ],
+      "id": "f6e45828-1b52-4003-843e-e3abe33a18b5",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Bài viết"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "row_number": "={{ $('Code in JavaScript').item.json.row_number }}",
+            "Trang_thai": "Cho_duyet",
+            "Tieu_de_AI": "={{ $json.output.title }}",
+            "Noi_dung_AI": "={{ $json.output.content_html }}",
+            "Can_kiem_tra": "={{ $json.output.can_kiem_tra }}"
+          },
+          "matchingColumns": [
+            "row_number"
+          ],
+          "schema": [
+            {
+              "id": "Link_FB",
+              "displayName": "Link_FB",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Noi_dung_goc",
+              "displayName": "Noi_dung_goc",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Link_anh",
+              "displayName": "Link_anh",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Trang_thai",
+              "displayName": "Trang_thai",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Tieu_de_AI",
+              "displayName": "Tieu_de_AI",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Noi_dung_AI",
+              "displayName": "Noi_dung_AI",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Anh_demo",
+              "displayName": "Anh_demo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Gio_duyet",
+              "displayName": "Gio_duyet",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Link_bai_dang",
+              "displayName": "Link_bai_dang",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Can_kiem_tra",
+              "displayName": "Can_kiem_tra",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1792,
+        -80
+      ],
+      "id": "b034307c-b54b-45e0-8022-44ea000bb8fd",
+      "name": "Update row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        176,
+        448
+      ],
+      "id": "8e9b3211-9220-426d-b344-ccdc5d05eb7f",
+      "name": "Schedule Trigger1"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Bài viết"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Trang_thai",
+              "lookupValue": "Da_duyet"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        400,
+        448
+      ],
+      "id": "9f23685d-fe41-4cb4-83e7-f941fbf19523",
+      "name": "Lay bai da duyet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const out = [];\n\nfor (const item of $input.all()) {\n  const j = item.json;\n\n  if (String(j.Trang_thai).trim() !== 'Da_duyet') continue;\n\n  out.push(item);\n}\n\nreturn out;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        624,
+        448
+      ],
+      "id": "39173910-accf-4554-a083-13858fff0545",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "owner": {
+          "__rl": true,
+          "value": "ChiNg-02",
+          "mode": "list",
+          "cachedResultName": "ChiNg-02",
+          "cachedResultUrl": "https://github.com/ChiNg-02"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "Website-Hans",
+          "mode": "list",
+          "cachedResultName": "Website-Hans",
+          "cachedResultUrl": "https://github.com/ChiNg-02/Website-Hans"
+        },
+        "filePath": "={{ $json.filePath }}",
+        "fileContent": "={{ $json.fileContent }}",
+        "commitMessage": "={{ $json.commitMessage }}",
+        "additionalParameters": {
+          "branch": {
+            "branch": "main"
+          }
+        }
+      },
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        1616,
+        432
+      ],
+      "id": "e3536255-4e7b-4771-992d-7e7b2d653f4b",
+      "name": "Create a file",
+      "webhookId": "c3cb48ca-5779-43fd-820d-177cfe185e3f",
+      "credentials": {
+        "githubApi": {
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://api.github.com/repos/ChiNg-02/Website-Hans/contents/src/data/news-posts?ref=main",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept ",
+              "value": "application/vnd.github+json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        848,
+        448
+      ],
+      "id": "efa07546-e4e2-41dd-85da-62a9bea69a00",
+      "name": "Danh sách bài đã đăng",
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "credentials": {
+        "githubApi": {
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst SITE_URL = 'https://www.thiennguyenhoiamnhansinh.site';\nconst POSTS_DIR = 'src/data/news-posts';\nconst MAX_POSTS_PER_RUN = 1;\nconst MIN_AI_LENGTH = 150;\nconst MAX_GALLERY_IMAGES = 12;\n\n// ===== HÀM TIỆN ÍCH =====\n\nconst str = v => (v ?? '').toString().trim();\n\nconst noMark = s => s.normalize('NFD')\n  .replace(/[\\u0300-\\u036f]/g, '')\n  .replace(/đ/g, 'd')\n  .replace(/Đ/g, 'D');\n\nconst norm = v => noMark(str(v))\n  .toLowerCase()\n  .replace(/[_\\-\\s]+/g, ' ')\n  .trim();\n\nconst slugify = s => noMark(s)\n  .toLowerCase()\n  .replace(/[^a-z0-9]+/g, '-')\n  .replace(/^-+|-+$/g, '')\n  .slice(0, 60)\n  .replace(/-+$/, '');\n\nfunction hash(s) {\n  let h = 0x811c9dc5;\n  for (const ch of s) {\n    h ^= ch.codePointAt(0);\n    h = Math.imul(h, 0x01000193) >>> 0;\n  }\n  return h.toString(36).padStart(7, '0');\n}\n\nfunction cut(s, n) {\n  if (s.length <= n) return s;\n  const i = s.lastIndexOf(' ', n);\n  return s.slice(0, i > 40 ? i : n) + '…';\n}\n\nfunction decodeHtml(s) {\n  const entities = {\n    amp: '&',\n    lt: '<',\n    gt: '>',\n    quot: '\"',\n    apos: \"'\",\n    nbsp: ' ',\n    ndash: '–',\n    mdash: '—',\n    hellip: '…'\n  };\n\n  return s.replace(\n    /&(#x[0-9a-f]+|#\\d+|[a-z]+);/gi,\n    (match, key) => {\n      if (key.startsWith('#')) {\n        const n = key[1].toLowerCase() === 'x'\n          ? parseInt(key.slice(2), 16)\n          : parseInt(key.slice(1), 10);\n        return n > 0 && n <= 0x10ffff\n          ? String.fromCodePoint(n)\n          : match;\n      }\n      return entities[key.toLowerCase()] ?? match;\n    }\n  );\n}\n\nfunction plain(s) {\n  return decodeHtml(str(s).replace(/<[^>]*>/g, ''))\n    .replace(/\\*\\*|__|`/g, '')\n    .replace(/\\s+/g, ' ')\n    .trim();\n}\n\n// ===== CHUYỂN HTML SANG VĂN BẢN =====\n\nfunction htmlToText(value) {\n  let s = str(value)\n    .replace(/\\\\r\\\\n|\\\\n|\\\\r/g, '\\n')\n    .replace(/\\r\\n?/g, '\\n');\n\n  s = s\n    .replace(/<(script|style)\\b[^>]*>[\\s\\S]*?<\\/\\1>/gi, '')\n    .replace(/<h[1-6]\\b[^>]*>/gi, '\\n## ')\n    .replace(/<\\/h[1-6]>/gi, '\\n')\n    .replace(/<blockquote\\b[^>]*>/gi, '\\n> ')\n    .replace(/<\\/blockquote>/gi, '\\n')\n    .replace(/<li\\b[^>]*>/gi, '\\n- ')\n    .replace(/<\\/li>/gi, '\\n')\n    .replace(/<br\\s*\\/?>/gi, '\\n')\n    .replace(/<\\/(?:p|div|ul|ol|section)>/gi, '\\n')\n    .replace(/<[^>]*>/g, '');\n\n  return decodeHtml(s)\n    .replace(/\\n{3,}/g, '\\n\\n')\n    .trim();\n}\n\n// ===== XỬ LÝ LINK NGUỒN =====\n\nfunction extractUrls(value) {\n  const text = str(value)\n    .replace(/\\\\r\\\\n|\\\\n|\\\\r/g, ' ');\n\n  return [...new Set(\n    (text.match(/https:\\/\\/[^\\s<>\"|]+/gi) || [])\n      .map(u => u.replace(/[),;]+$/, ''))\n  )];\n}\n\nfunction canonicalSource(link) {\n  const m =\n    link.match(/(pfbid[0-9A-Za-z]+)/) ||\n    link.match(/[?&](?:story_fbid|fbid|v)=(\\d+)/) ||\n    link.match(/\\/(?:posts|permalink|videos|reel)\\/(\\d+)/);\n\n  if (m) return 'fb:' + m[1];\n\n  return 'url:' + link\n    .replace(/[?#].*$/, '')\n    .replace(/\\/+$/, '');\n}\n\nfunction sourceKeyOf(r) {\n  const links = extractUrls(r.Link_FB);\n\n  if (links.length) {\n    return [...new Set(\n      links.map(canonicalSource)\n    )].sort().join('|');\n  }\n\n  const original = plain(r.Noi_dung_goc);\n  return original ? 'text:' + original : '';\n}\n\n// ===== XỬ LÝ ẢNH =====\n\nfunction directImageUrl(u) {\n  const m = u.match(\n    /drive\\.google\\.com\\/(?:file\\/d\\/|open\\?id=|uc\\?(?:[^#]*&)?id=)([\\w-]{20,})/\n  );\n\n  return m\n    ? `https://lh3.googleusercontent.com/d/${m[1]}`\n    : u;\n}\n\nfunction isExpiringUrl(u) {\n  return /fbcdn\\.net|fbsbx\\.com|[?&]oe=[0-9a-f]+/i.test(u);\n}\n\nfunction stableImages(r) {\n  const urls = [\n    ...extractUrls(r.Anh_demo),\n    ...extractUrls(r.Link_anh)\n  ].map(directImageUrl);\n\n  return [...new Set(urls)]\n    .filter(u => !isExpiringUrl(u))\n    .slice(0, MAX_GALLERY_IMAGES + 1);\n}\n\n// ===== XỬ LÝ NGÀY =====\n\nfunction toIsoDate(v) {\n  if (typeof v === 'number' && v > 30000) {\n    return new Date(\n      Date.UTC(1899, 11, 30) +\n      Math.floor(v) * 86400000\n    ).toISOString().slice(0, 10);\n  }\n\n  const s = str(v);\n\n  if (/^\\d+(\\.\\d+)?$/.test(s) && Number(s) > 30000) {\n    return toIsoDate(Number(s));\n  }\n\n  let m = s.match(/(\\d{4})-(\\d{2})-(\\d{2})/);\n  if (m) return m[0];\n\n  m = s.match(\n    /(\\d{1,2})[\\/.\\-](\\d{1,2})[\\/.\\-](\\d{4})/\n  );\n\n  if (m && +m[1] <= 31 && +m[2] <= 12) {\n    return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;\n  }\n\n  return new Date(\n    Date.now() + 7 * 3600000\n  ).toISOString().slice(0, 10);\n}\n\n// ===== TẠO CÁC KHỐI NỘI DUNG =====\n\nfunction buildBlocks(text) {\n  const blocks = [];\n  let list = [];\n\n  function flush() {\n    if (list.length) {\n      blocks.push({\n        kind: 'list',\n        items: list\n      });\n      list = [];\n    }\n  }\n\n  for (const raw of text.split('\\n')) {\n    const line = raw.trim();\n\n    const bullet = line.match(\n      /^(?:[-•*+▪●]|\\d+[.)])\\s+(.+)/\n    );\n\n    if (bullet) {\n      list.push(plain(bullet[1]));\n      continue;\n    }\n\n    flush();\n    if (!line) continue;\n\n    if (/^#{1,6}\\s+/.test(line)) {\n      blocks.push({\n        kind: 'heading',\n        text: plain(line.replace(/^#+\\s*/, ''))\n      });\n    } else if (/^\\*\\*[^*]{2,80}\\*\\*:?$/.test(line)) {\n      blocks.push({\n        kind: 'heading',\n        text: plain(line).replace(/:$/, '')\n      });\n    } else if (/^>\\s*/.test(line)) {\n      blocks.push({\n        kind: 'highlight',\n        text: plain(line.slice(1))\n      });\n    } else {\n      blocks.push({\n        kind: 'paragraph',\n        text: plain(line)\n      });\n    }\n  }\n\n  flush();\n\n  const lead = [];\n\n  while (\n    lead.length < 2 &&\n    blocks[0]?.kind === 'paragraph'\n  ) {\n    lead.push(blocks.shift().text);\n  }\n\n  if (lead.length) {\n    blocks.unshift({\n      kind: 'lead',\n      paragraphs: lead\n    });\n  }\n\n  return blocks;\n}\n\n// ===== ĐỌC DỮ LIỆU GITHUB =====\n\nconst listed = $('Danh sách bài đã đăng').all()\n  .flatMap(item => Array.isArray(item.json)\n    ? item.json\n    : [item.json]);\n\nif (\n  !listed.length ||\n  listed.some(f => !f.name && !f.path)\n) {\n  throw new Error(\n    'Không đọc được danh sách file GitHub. Dừng đăng bài.'\n  );\n}\n\nconst existingFiles = listed.map(\n  f => str(f.name || f.path)\n);\n\n// ===== ĐỌC BÀI ĐÃ DUYỆT =====\n\nconst rows = $('Code in JavaScript1').all();\n\nconst REVIEW_OK = [\n  '', 'false', 'khong', 'no',\n  '0', 'ok', 'dat', 'da kiem tra'\n];\n\nconst out = [];\nconst seenSources = new Set();\nlet readyCount = 0;\n\n// ===== CHUẨN HÓA TỪNG BÀI =====\n\nfor (const item of rows) {\n  const r = item.json;\n\n  function skip(reason, quiet = false) {\n    out.push({\n      json: {\n        ready: false,\n        quiet,\n        skipReason: reason,\n        row_number: r.row_number\n      }\n    });\n  }\n\n  if (str(r.Link_bai_dang)) {\n    skip('Bài đã có Link_bai_dang', true);\n    continue;\n  }\n\n  if (norm(r.Trang_thai) !== 'da duyet') {\n    skip('Bài chưa được duyệt', true);\n    continue;\n  }\n\n  const title = plain(r.Tieu_de_AI);\n  const body = htmlToText(r.Noi_dung_AI);\n\n  if (!title) {\n    skip('Thiếu tiêu đề AI');\n    continue;\n  }\n\n  if (body.length < MIN_AI_LENGTH) {\n    skip('Nội dung AI quá ngắn hoặc chưa hoàn thiện');\n    continue;\n  }\n\n  if (/\\{\\{|\\}\\}|lorem ipsum|\\bTODO\\b|\\[(?:chen|dien|ten|ngay|so|link|anh)[^\\]]*\\]/i.test(\n    noMark(title + '\\n' + body)\n  )) {\n    skip('Nội dung còn placeholder');\n    continue;\n  }\n\n  const sourceKey = sourceKeyOf(r);\n\n  if (!sourceKey) {\n    skip('Thiếu nguồn bài viết');\n    continue;\n  }\n\n  const sourceId = hash(sourceKey);\n\n  if (seenSources.has(sourceId)) {\n    skip('Trùng nguồn trong lượt chạy');\n    continue;\n  }\n\n  if (existingFiles.some(\n    f => f.endsWith(`-${sourceId}.json`)\n  )) {\n    skip('Nguồn bài viết đã tồn tại trên GitHub');\n    continue;\n  }\n\n  const images = stableImages(r);\n\n  if (!images.length) {\n    skip('Chưa có ảnh HTTPS ổn định. Cần xử lý ảnh Facebook.');\n    continue;\n  }\n\n  if (readyCount >= MAX_POSTS_PER_RUN) {\n    skip('Chờ lượt chạy sau', true);\n    continue;\n  }\n\n  const slug =\n    `${slugify(title) || 'tin-tuc'}-${sourceId}`;\n\n  const blocks = buildBlocks(body);\n\n  if (!blocks.length) {\n    skip('Không tạo được nội dung bài viết');\n    continue;\n  }\n\n  if (images.length > 1) {\n    blocks.push({\n      kind: 'heading',\n      text: 'Hình ảnh hoạt động'\n    });\n\n    blocks.push({\n      kind: 'gallery',\n      layout: 'uniform',\n      images: images.slice(1).map((src, i) => ({\n        src,\n        alt: `${title} - ảnh ${i + 2}`,\n        width: 1200,\n        height: 1600\n      }))\n    });\n  }\n\n  const firstText =\n    blocks.find(b => b.kind === 'lead')?.paragraphs[0]\n    ?? blocks.find(b => b.kind === 'paragraph')?.text\n    ?? title;\n\n  const fbLinks = extractUrls(r.Link_FB)\n    .filter(u => /^https:\\/\\/(?:[\\w-]+\\.)?facebook\\.com\\//i.test(u));\n\n  const ctas = fbLinks.slice(0, 3).map((href, i) => ({\n    label: fbLinks.length === 1\n      ? 'Xem bài viết gốc trên Facebook'\n      : `Xem bài viết gốc ${i + 1}`,\n    href,\n    variant: 'primary'\n  }));\n\n  const article = {\n    slug,\n    title,\n    excerpt: cut(firstText, 180),\n    category: 'Tin hoạt động',\n    publishedAt: toIsoDate(r.Gio_duyet),\n    cover: {\n      src: images[0],\n      alt: title,\n      width: 1600,\n      height: 1200\n    },\n    blocks,\n    ...(ctas.length ? { ctas } : {}),\n    sourceId\n  };\n\n  seenSources.add(sourceId);\n  readyCount++;\n\n  out.push({\n    json: {\n      ready: true,\n      row_number: r.row_number,\n      sourceId,\n      slug,\n      title,\n      filePath: `${POSTS_DIR}/${slug}.json`,\n      fileContent: JSON.stringify(article, null, 2) + '\\n',\n      commitMessage: `news: đăng tự động \"${cut(title, 60)}\"`,\n      postUrl: `${SITE_URL}/tin-tuc/${slug}`,\n      imageMode: 'https',\n      imageJobs: []\n    }\n  });\n}\n\nreturn out;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1072,
+        448
+      ],
+      "id": "5943e580-141e-49c7-9dd1-46ed04fa7e4e",
+      "name": "Chuẩn hóa bài viết"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "118f9604-97d8-40c8-815d-770ef3c72d8b",
+              "leftValue": "={{ $json.ready }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1296,
+        448
+      ],
+      "id": "87ecada5-c025-427c-ba6a-f9b0c284ae34",
+      "name": "Kiểm tra bài đủ điều kiện"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Bài viết"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "row_number": "={{ $('Kiểm tra bài đủ điều kiện').item.json.row_number }}",
+            "Trang_thai": "Da_dang",
+            "Link_bai_dang": "={{ $('Kiểm tra bài đủ điều kiện').item.json.postUrl }}"
+          },
+          "matchingColumns": [
+            "row_number"
+          ],
+          "schema": [
+            {
+              "id": "Link_FB",
+              "displayName": "Link_FB",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Noi_dung_goc",
+              "displayName": "Noi_dung_goc",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Link_anh",
+              "displayName": "Link_anh",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Trang_thai",
+              "displayName": "Trang_thai",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Tieu_de_AI",
+              "displayName": "Tieu_de_AI",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Noi_dung_AI",
+              "displayName": "Noi_dung_AI",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Anh_demo",
+              "displayName": "Anh_demo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Gio_duyet",
+              "displayName": "Gio_duyet",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Link_bai_dang",
+              "displayName": "Link_bai_dang",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Can_kiem_tra",
+              "displayName": "Can_kiem_tra",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Link_anh_web",
+              "displayName": "Link_anh_web",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2736,
+        416
+      ],
+      "id": "36f21351-4699-4264-8ed8-c76200d8ce81",
+      "name": "Cập nhật trạng thái đăng bài",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 2,
+        "unit": "minutes"
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1840,
+        432
+      ],
+      "id": "1371ca09-fed5-4723-9445-8b03611532e6",
+      "name": "Chờ Vercel triển khai",
+      "webhookId": "6645cc02-3558-4320-9f63-af75daf426f1"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Kiểm tra bài đủ điều kiện').item.json.postUrl }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2064,
+        432
+      ],
+      "id": "395737f1-59e5-4e76-b5ae-cee3a2b99e09",
+      "name": "Kiểm tra bài trên website"
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://api.github.com/repos/ChiNg-02/Website-Hans/commits/' + $('Create a file').item.json.commit.sha + '/status' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2288,
+        432
+      ],
+      "id": "7dc42462-2e8c-4964-950e-1da2754bd32d",
+      "name": "Kiểm tra trạng thái triển khai",
+      "credentials": {
+        "githubApi": {
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "ad089da5-9860-4121-a885-a8363cd887ea",
+              "leftValue": "={{ $json.state }}",
+              "rightValue": "success",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "68e7877d-cd44-44c5-9e29-1ee2f39c30fc",
+              "leftValue": "={{ $('Kiểm tra bài trên website').item.json.statusCode }}",
+              "rightValue": 200,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2512,
+        432
+      ],
+      "id": "4bcac922-ef9c-4a77-b014-eed89ad85c64",
+      "name": "Xác nhận triển khai thành công"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Bài viết"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "row_number": "={{ $('Kiểm tra bài đủ điều kiện').item.json.row_number }}",
+            "Trang_thai": "Cho_deploy",
+            "Commit_SHA": "={{ $('Create a file').item.json.commit.sha }} ",
+            "Link_cho_deploy": "={{ $('Kiểm tra bài đủ điều kiện').item.json.postUrl }} "
+          },
+          "matchingColumns": [
+            "row_number"
+          ],
+          "schema": [
+            {
+              "id": "Link_FB",
+              "displayName": "Link_FB",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Noi_dung_goc",
+              "displayName": "Noi_dung_goc",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Link_anh",
+              "displayName": "Link_anh",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Trang_thai",
+              "displayName": "Trang_thai",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Tieu_de_AI",
+              "displayName": "Tieu_de_AI",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Noi_dung_AI",
+              "displayName": "Noi_dung_AI",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Anh_demo",
+              "displayName": "Anh_demo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Gio_duyet",
+              "displayName": "Gio_duyet",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Link_bai_dang",
+              "displayName": "Link_bai_dang",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Can_kiem_tra",
+              "displayName": "Can_kiem_tra",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Commit_SHA",
+              "displayName": "Commit_SHA",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Link_cho_deploy",
+              "displayName": "Link_cho_deploy",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2752,
+        608
+      ],
+      "id": "1039f66d-f744-4a4e-9666-b9f524c01a3e",
+      "name": "Cập nhật trạng thái chờ triển khai",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        176,
+        912
+      ],
+      "id": "cc1eb9bc-6a87-4d4a-92b7-5537cc9ef3d1",
+      "name": "Schedule Trigger2"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Bài viết"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Trang_thai",
+              "lookupValue": "Cho_deploy "
+            }
+          ]
+        },
+        "options": {
+          "returnFirstMatch": false
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        400,
+        912
+      ],
+      "id": "2ae99e15-db28-4207-a9ae-b5285086d3ac",
+      "name": "Lấy bài chờ triển khai",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Lấy bài chờ triển khai').item.json.Link_cho_deploy }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        848,
+        912
+      ],
+      "id": "d4b2cde7-1011-4b60-a098-2ff21ee28c2b",
+      "name": "Kiểm tra lại bài trên website"
+    },
+    {
+      "parameters": {
+        "url": "https://api.github.com/repos/ChiNg-02/Website-Hans/commits/main/status",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        624,
+        912
+      ],
+      "id": "2d208e64-a1b4-43c6-86ab-bf3b007a0edf",
+      "name": "Kiểm tra lại trạng thái triển khai",
+      "credentials": {
+        "githubApi": {
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "c362c641-9d80-4f34-b0ce-288f0e0b680b",
+              "leftValue": "={{ $('Kiểm tra lại trạng thái triển khai').item.json.state }}",
+              "rightValue": "\tsuccess",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            },
+            {
+              "id": "c26756ba-e279-445a-a370-f1b42f407258",
+              "leftValue": "={{ $json.statusCode }}",
+              "rightValue": 200,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1072,
+        912
+      ],
+      "id": "6bdb64a1-44a6-4cf5-9408-28d37ee99ad5",
+      "name": "Xác nhận triển khai lại thành công"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Bài viết"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "row_number": "={{ $('Lấy bài chờ triển khai').item.json.row_number }}",
+            "Trang_thai": "Da_dang",
+            "Link_bai_dang": "={{ $('Lấy bài chờ triển khai').item.json.Link_cho_deploy }}"
+          },
+          "matchingColumns": [
+            "row_number"
+          ],
+          "schema": [
+            {
+              "id": "Link_FB",
+              "displayName": "Link_FB",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Noi_dung_goc",
+              "displayName": "Noi_dung_goc",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Link_anh",
+              "displayName": "Link_anh",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Trang_thai",
+              "displayName": "Trang_thai",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Tieu_de_AI",
+              "displayName": "Tieu_de_AI",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Noi_dung_AI",
+              "displayName": "Noi_dung_AI",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Anh_demo",
+              "displayName": "Anh_demo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Gio_duyet",
+              "displayName": "Gio_duyet",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Link_bai_dang",
+              "displayName": "Link_bai_dang",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Can_kiem_tra",
+              "displayName": "Can_kiem_tra",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Commit_SHA",
+              "displayName": "Commit_SHA",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Link_cho_deploy",
+              "displayName": "Link_cho_deploy",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1296,
+        816
+      ],
+      "id": "8d5331dd-f5fd-4b01-8303-fef7902d3e85",
+      "name": "Cập nhật bài triển khai thành công",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger1": {
+      "main": [
+        [
+          {
+            "node": "Lay bai da duyet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lay bai da duyet": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Danh sách bài đã đăng",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Danh sách bài đã đăng": {
+      "main": [
+        [
+          {
+            "node": "Chuẩn hóa bài viết",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chuẩn hóa bài viết": {
+      "main": [
+        [
+          {
+            "node": "Kiểm tra bài đủ điều kiện",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kiểm tra bài đủ điều kiện": {
+      "main": [
+        [
+          {
+            "node": "Create a file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create a file": {
+      "main": [
+        [
+          {
+            "node": "Chờ Vercel triển khai",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chờ Vercel triển khai": {
+      "main": [
+        [
+          {
+            "node": "Kiểm tra bài trên website",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kiểm tra bài trên website": {
+      "main": [
+        [
+          {
+            "node": "Kiểm tra trạng thái triển khai",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kiểm tra trạng thái triển khai": {
+      "main": [
+        [
+          {
+            "node": "Xác nhận triển khai thành công",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Xác nhận triển khai thành công": {
+      "main": [
+        [
+          {
+            "node": "Cập nhật trạng thái đăng bài",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Cập nhật trạng thái chờ triển khai",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger2": {
+      "main": [
+        [
+          {
+            "node": "Lấy bài chờ triển khai",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lấy bài chờ triển khai": {
+      "main": [
+        [
+          {
+            "node": "Kiểm tra lại trạng thái triển khai",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kiểm tra lại trạng thái triển khai": {
+      "main": [
+        [
+          {
+            "node": "Kiểm tra lại bài trên website",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kiểm tra lại bài trên website": {
+      "main": [
+        [
+          {
+            "node": "Xác nhận triển khai lại thành công",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Xác nhận triển khai lại thành công": {
+      "main": [
+        [
+          {
+            "node": "Cập nhật bài triển khai thành công",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "nodeGroups": [],
+  "id": "hansNewsProd0001",
+  "tags": []
+}
